@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phishing Shield AI</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="popup">
+    <header class="header">
+      <div class="brand">
+        <span class="dot-live"></span>
+        <h1>Phishing <span>Shield</span></h1>
+      </div>
+      <span id="tierPill" class="tier-pill">Tier 1</span>
+    </header>
+
+    <div class="card status-card">
+      <div id="actionBadge" class="badge allow">SCANNING...</div>
+      <div id="probValue" class="prob">--%</div>
+      <div class="prob-label">Phishing Risk</div>
+      <div class="bar-track">
+        <div id="barFill" class="bar-fill" style="width: 0%"></div>
+      </div>
+    </div>
+
+    <div class="card meta-card">
+      <div class="url-label">Active Tab URL</div>
+      <div id="tabUrl" class="url-text">Loading...</div>
+      <div class="stats">
+        <div>
+          <span class="stat-k">Legit Score</span>
+          <strong id="legitScore">--%</strong>
+        </div>
+        <div>
+          <span class="stat-k">Latency</span>
+          <strong id="latencyVal">-- ms</strong>
+        </div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button id="rescanBtn" class="btn-primary" type="button">Re-scan Tier 1</button>
+      <a href="http://127.0.0.1:8000" target="_blank" class="btn-ghost">Open Dashboard</a>
+    </div>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

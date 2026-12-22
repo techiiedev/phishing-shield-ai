@@ -1,0 +1,53 @@
+const API_BASE = "http://127.0.0.1:8000";
+
+function render(data) {
+  const pct = (data.phishing_probability * 100).toFixed(1);
+  const legit = (data.legitimate_probability * 100).toFixed(1);
+
+  const badge = document.getElementById("actionBadge");
+  const fill = document.getElementById("barFill");
+  badge.className = `badge ${data.action.toLowerCase()}`;
+  badge.textContent =
+    data.action === "BLOCK"
+      ? "BLOCK — HIGH RISK"
+      : data.action === "WARN"
+      ? "WARN — SUSPICIOUS"
+      : "ALLOW — SAFE";
+
+  fill.style.width = `${Math.max(Number(pct), 2)}%`;
+  fill.style.background =
+    data.action === "BLOCK" ? "#c92a4c" : data.action === "WARN" ? "#d97706" : "#1f8f66";
+
+  document.getElementById("probValue").textContent = `${pct}%`;
+  document.getElementById("legitScore").textContent = `${legit}%`;
+  document.getElementById("latencyVal").textContent = `${data.latency_ms} ms`;
+  document.getElementById("tabUrl").textContent = data.url;
+  document.getElementById("tierPill").textContent =
+    data.tier === "tier2_full_dom" ? "Tier 2 · DOM" : "Tier 1 · URL";
+}
+
+async function loadActiveTab() {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab?.id || !tab.url) return;
+
+  document.getElementById("tabUrl").textContent = tab.url;
+  const cached = await chrome.storage.local.get(`tab_${tab.id}`);
+  if (cached[`tab_${tab.id}`]) {
+    render(cached[`tab_${tab.id}`]);
+  }
+
+  document.getElementById("rescanBtn").addEventListener("click", async () => {
+    const res = await fetch(`${API_BASE}/predict/url`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: tab.url }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      await chrome.storage.local.set({ [`tab_${tab.id}`]: data });
+      render(data);
+    }
+  });
+}
+
+document.addEventListener("DOMContentLoaded", loadActiveTab);

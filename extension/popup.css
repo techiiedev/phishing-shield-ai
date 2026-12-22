@@ -1,0 +1,158 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  width: 320px;
+  font-family: system-ui, -apple-system, sans-serif;
+  background: #fff8f4;
+  color: #2a1815;
+}
+
+.popup {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.dot-live {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #1f8f66;
+}
+
+h1 {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+h1 span { color: #d6335c; }
+
+.tier-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #fff0e8;
+  border: 1px solid rgba(206, 121, 107, 0.3);
+  color: #70544f;
+}
+
+.card {
+  background: #ffffff;
+  border: 1px solid rgba(206, 121, 107, 0.22);
+  border-radius: 14px;
+  padding: 14px;
+}
+
+.status-card { text-align: center; }
+
+.badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  padding: 4px 12px;
+  border-radius: 999px;
+}
+
+.badge.allow { background: rgba(31, 143, 102, 0.12); color: #1f8f66; }
+.badge.warn { background: rgba(245, 158, 11, 0.15); color: #d97706; }
+.badge.block { background: rgba(214, 51, 92, 0.14); color: #c92a4c; }
+
+.prob {
+  font-size: 32px;
+  font-weight: 800;
+  margin-top: 8px;
+}
+
+.prob-label {
+  font-size: 11px;
+  color: #967872;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.bar-track {
+  height: 8px;
+  border-radius: 999px;
+  background: #fff0e8;
+  overflow: hidden;
+  margin-top: 10px;
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.5s ease;
+  background: #1f8f66;
+}
+
+.url-label {
+  font-size: 10.5px;
+  color: #967872;
+  font-weight: 600;
+}
+
+.url-text {
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-size: 11.5px;
+  word-break: break-all;
+  margin-top: 3px;
+  color: #2a1815;
+}
+
+.stats {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(206, 121, 107, 0.28);
+  font-size: 12px;
+}
+
+.stat-k {
+  display: block;
+  font-size: 10.5px;
+  color: #967872;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.btn-primary, .btn-ghost {
+  flex: 1;
+  text-align: center;
+  padding: 9px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.btn-primary {
+  border: none;
+  background: linear-gradient(135deg, #d6335c, #f26c5e);
+  color: #fff;
+}
+
+.btn-ghost {
+  border: 1px solid rgba(206, 121, 107, 0.35);
+  background: #fff;
+  color: #70544f;
+}

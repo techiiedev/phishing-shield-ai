@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Phishing Shield AI — Lexical &amp; DOM Threat Inspector</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/static/index.css" />
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="blob blob-peach"></div>
+    <div class="blob blob-cherry"></div>
+    <div class="blob blob-sage"></div>
+  </div>
+
+  <div class="app-shell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            <path d="M9 12l2 2 4-4" />
+          </svg>
+        </div>
+        <div>
+          <div class="brand-eyebrow">
+            <span class="pulse-dot"></span>
+            Calibrated LinearSVC Engine
+          </div>
+          <h1 class="brand-title">Phishing <span>Shield</span></h1>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="policy-pill">
+          <span class="dot dot-allow"></span> &lt;50% Allow
+          <span class="sep">&middot;</span>
+          <span class="dot dot-warn"></span> 50–90% Warn
+          <span class="sep">&middot;</span>
+          <span class="dot dot-block"></span> &gt;90% Block
+        </div>
+
+        <button id="themeToggle" class="icon-btn" type="button" aria-label="Toggle day and night theme" title="Toggle theme">
+          <svg id="sunIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+          </svg>
+          <svg id="moonIcon" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Scanner Card -->
+    <section class="card scanner-card">
+      <div class="scanner-top">
+        <div>
+          <h2 class="section-heading">Inspect any URL before you click</h2>
+          <p class="section-sub">Switch between fast lexical scoring (Tier 1) and live HTML DOM analysis (Tier 2).</p>
+        </div>
+
+        <div class="mode-switch" role="tablist" aria-label="Analysis tier">
+          <button type="button" class="mode-btn active" data-tier="url" id="tier1Btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            Tier 1 · URL
+          </button>
+          <button
+            type="button"
+            class="mode-btn"
+            data-tier="dom"
+            id="tier2Btn"
+            disabled
+            title="Available inside the Chrome Extension content script (sends live rendered DOM)"
+            style="opacity: 0.55; cursor: not-allowed;"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            Tier 2 · Ext Only
+          </button>
+        </div>
+      </div>
+
+      <form id="scanForm" class="scan-form" novalidate>
+        <div class="input-wrap">
+          <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+          <input
+            id="urlInput"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Paste a URL (e.g. https://github.com or http://192.168.1.1/login)"
+          />
+          <button type="button" id="clearBtn" class="clear-btn hidden" aria-label="Clear URL">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+          <div id="scanBeam" class="scan-beam" aria-hidden="true"></div>
+        </div>
+
+        <button type="submit" id="scanBtn" class="primary-btn">
+          <span class="btn-label">Analyze URL</span>
+          <svg class="btn-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M5 12h14M13 6l6 6-6 6" />
+          </svg>
+        </button>
+      </form>
+
+      <div id="errorBanner" class="error-banner hidden" role="alert"></div>
+
+      <!-- 14 Curated Test Links -->
+      <div class="presets-block">
+        <div class="presets-header">
+          <span>Quick Test Links (14 Samples)</span>
+          <div class="filter-pills">
+            <button type="button" class="filter-pill active" data-filter="all">All (14)</button>
+            <button type="button" class="filter-pill" data-filter="safe">Real (7)</button>
+            <button type="button" class="filter-pill" data-filter="risk">Phishing (7)</button>
+          </div>
+        </div>
+        <div id="presetGrid" class="preset-grid"></div>
+      </div>
+    </section>
+
+    <!-- Result Workspace -->
+    <section id="resultPanel" class="result-panel hidden">
+      <!-- Summary Row: Gauge + Decision + Signals -->
+      <div class="summary-grid">
+        <div class="card gauge-card">
+          <svg class="risk-gauge" viewBox="0 0 220 130" aria-label="Phishing risk gauge">
+            <path class="gauge-track" d="M 24 112 A 86 86 0 0 1 196 112" />
+            <path id="gaugeProgress" class="gauge-progress" d="M 24 112 A 86 86 0 0 1 196 112" />
+          </svg>
+          <div class="gauge-center">
+            <div id="probText" class="gauge-value">0.0%</div>
+            <div class="gauge-caption">Phishing Risk</div>
+          </div>
+          <div class="gauge-scale">
+            <span>0% Safe</span>
+            <span>50%</span>
+            <span>100% Risk</span>
+          </div>
+        </div>
+
+        <div class="card decision-card">
+          <div class="decision-head">
+            <span id="actionBadge" class="action-badge allow">
+              <span class="badge-dot"></span>
+              <span id="actionLabel">ALLOW — SAFE</span>
+            </span>
+            <span id="tierBadge" class="tier-badge">Tier 1 · URL-Only</span>
+          </div>
+
+          <div id="scannedUrl" class="scanned-url"></div>
+
+          <div class="metric-row">
+            <div class="mini-metric">
+              <div class="mini-label">Legitimate Score</div>
+              <div id="legitText" class="mini-value text-safe">0.0%</div>
+            </div>
+            <div class="mini-metric">
+              <div class="mini-label">Inference Time</div>
+              <div id="latencyText" class="mini-value">0.0 ms</div>
+            </div>
+            <div class="mini-metric">
+              <div class="mini-label">Signals Extracted</div>
+              <div id="signalCountText" class="mini-value">23</div>
+            </div>
+          </div>
+
+          <div class="split-bar-wrap">
+            <div class="split-bar-labels">
+              <span>Phishing vs. Legitimate Confidence</span>
+              <span id="confidenceNote">Calibrated probability</span>
+            </div>
+            <div class="split-bar">
+              <div id="phishShareBar" class="split-seg seg-phish" style="width: 0%"></div>
+              <div id="legitShareBar" class="split-seg seg-legit" style="width: 100%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Features Telemetry -->
+      <div class="card features-card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">Extracted Feature Telemetry</h3>
+            <p class="card-sub">Exact signals passed to PowerTransformer &rarr; RobustScaler &rarr; Calibrated LinearSVC</p>
+          </div>
+          <div class="feature-controls">
+            <input id="featureSearch" type="text" class="feature-search" placeholder="Filter features..." />
+          </div>
+        </div>
+        <div id="featuresGrid" class="features-grid"></div>
+      </div>
+    </section>
+
+    <!-- Session History -->
+    <section class="card history-card">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title">Session Scan History</h3>
+          <p class="card-sub">Click any previous URL to re-inspect or compare decisions</p>
+        </div>
+        <button type="button" id="clearHistoryBtn" class="ghost-btn">Clear History</button>
+      </div>
+      <div id="historyList" class="history-list">
+        <div class="empty-state">No URLs scanned yet. Pick any sample link above or paste a URL to begin.</div>
+      </div>
+    </section>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
