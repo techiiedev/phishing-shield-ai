@@ -33,8 +33,9 @@
 11. [Advantages & Current Drawbacks](#advantages--current-drawbacks)
 12. [Disclaimer & Known Dataset Bias](#disclaimer--known-dataset-bias)
 13. [Future Improvements & Roadmap](#future-improvements--roadmap)
-14. [Dataset Credit & Citation](#dataset-credit--citation)
-15. [Author](#author)
+14. [Model Selection & Known Real-World Limitations]
+15. [Dataset Credit & Citation](#dataset-credit--citation)
+16. [Author](#author)
 
 ---
 
@@ -281,7 +282,23 @@ During live testing on real-world URLs, we discovered an important distribution 
 3. **Web Dashboard Scoping:** The web dashboard runs **Tier 1** exclusively to avoid bot-blocking walls encountered when fetching third-party websites from a backend server; **Tier 2** is reserved for the Chrome extension where the real rendered DOM is available.
 
 ---
+## Model Selection & Known Real-World Limitations
 
+### Why Calibrated `LinearSVC`?
+**Phishing Shield AI** uses a calibrated `LinearSVC` pipeline for both tiers because it is fast (~1 ms inference), lightweight in memory (ideal for free-tier deployment on Render), and handles high-dimensional lexical signals cleanly.
+
+### Known Challenges (Train/Serve Skew on the Live Web)
+While both models perform well on offline PhiUSIIL benchmarks, testing the **Manifest V3 Chrome Extension** on live 2026 websites surfaced two classic ML deployment challenges:
+
+* **Tier 2 Linear Margin Saturation:** Modern single-page apps (SPAs) and minified production sites produce DOM metrics (`LargestLineLength`, `LineOfCode`, `NoOfJS`) far larger than those in the PhiUSIIL training set. Because a linear model multiplies raw feature values by learned weights, out-of-distribution counts push the margin far from the boundary—causing the calibrated probability to saturate at **`100.0%`** or **`0.0%`** on some legitimate pages.
+* **Bare-Homepage & OAuth Bias:** Legitimate URLs in PhiUSIIL are heavily skewed toward clean homepages rather than deep app routes (e.g., `github.com/user/repo`), search queries, or `.gov.in` OAuth redirect URLs.
+
+### How We Mitigate This (No Hardcoded Allowlists)
+1. **Origin Normalization:** Both Tier 1 and Tier 2 normalize lexical feature extraction to the URL origin (`scheme://netloc`) so long query strings and OAuth tokens don't skew predictions.
+2. **Weighted Fusion (`0.7 × T1 + 0.3 × T2`):** Because Tier 1 is far more stable on real-world URLs, the backend weights the final score as:
+   ```text
+   final_phishing_probability = (0.7 * tier1_probability) + (0.3 * tier2_probability)
+---
 ## Future Improvements & Roadmap
 
 * **Retrain on a diverse, path-balanced dataset:** Combine PhiUSIIL with deep legitimate URLs (e.g., Common Crawl / Tranco top domains with real subpaths) and fresh phishing feeds (PhishTank, OpenPhish, URLhaus) to eliminate bare-homepage bias.
