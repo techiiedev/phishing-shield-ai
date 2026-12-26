@@ -168,41 +168,56 @@ def predict_dom(payload: DOMRequest):
 
     t0 = time.perf_counter()
 
-    # 1. Start with calibrated Tier 1 origin score
-    t1_df = extract_tier1_features(raw_url)
+    # 1. Normalize to origin so long query strings/OAuth tokens don't skew lexical features
+    parsed = urlparse(raw_url if raw_url.startswith(("http://", "https://")) else "https://" + raw_url)
+    origin_url = f"{parsed.scheme}://{parsed.netloc}"
+
+    # 2. Tier 1: URL-only model (origin-normalized)
+    t1_df = extract_tier1_features(origin_url)
     t1_probs = tier1_model.predict_proba(t1_df)[0]
     t1_phish = float(t1_probs[T1_PHISH_IDX])
 
-    # 2. Merge live dom_features from content.js (or fall back to raw HTML extraction)
+    # 3. Tier 2: Full URL (origin-normalized) + live DOM model
     if payload.dom_features:
-        dom_row = payload.dom_features
-        combined_feats = {**_format_features(t1_df), **dom_row}
+        t2_df = extract_tier2_features(origin_url, html="", redirects=payload.redirects)
+        for k, v in payload.dom_features.items():
+            if k in t2_df.columns:
+                t2_df.at[0, k] = v
+
+        # Recompute derived Tier 2 scores from live dom_features
+        has_pwd = int(t2_df.at[0, "HasPasswordField"])
+        bank = int(t2_df.at[0, "Bank"])
+        pay = int(t2_df.at[0, "Pay"])
+        crypto = int(t2_df.at[0, "Crypto"])
+        ext_form = int(t2_df.at[0, "HasExternalFormSubmit"])
+        t2_df.at[0, "CredentialTrapScore"] = has_pwd * (bank + pay + crypto + ext_form)
+
+        self_ref = float(t2_df.at[0, "NoOfSelfRef"])
+        ext_ref = float(t2_df.at[0, "NoOfExternalRef"])
+        empty_ref = float(t2_df.at[0, "NoOfEmptyRef"])
+        t2_df.at[0, "ExternalRefRatio"] = ext_ref / (self_ref + ext_ref + empty_ref + 1e-5)
+
+        combined_feats = _format_features(t2_df)
     else:
-        t2_df = extract_tier2_features(raw_url, html=payload.html, redirects=payload.redirects)
-        dom_row = t2_df.iloc[0].to_dict()
+        t2_df = extract_tier2_features(origin_url, html=payload.html, redirects=payload.redirects)
         combined_feats = _format_features(t2_df)
 
-    # 3. Additive live DOM risk checks
-    dom_risk = 0.0
-    if int(dom_row.get("HasExternalFormSubmit", 0)) == 1:
-        dom_risk += 0.35
-    if int(dom_row.get("HasPasswordField", 0)) == 1 and int(t1_df["IsHTTPS"].iloc[0]) == 0:
-        dom_risk += 0.45
-    if int(dom_row.get("NoOfPopup", 0)) > 2:
-        dom_risk += 0.15
-    if int(dom_row.get("HasHiddenFields", 0)) == 1 and int(dom_row.get("HasExternalFormSubmit", 0)) == 1:
-        dom_risk += 0.20
+    t2_probs = tier2_model.predict_proba(t2_df)[0]
+    t2_phish = float(t2_probs[T2_PHISH_IDX])
 
-    phish_prob = min(t1_phish + dom_risk, 1.0)
-    legit_prob = max(1.0 - phish_prob, 0.0)
+    # 4. Weighted fusion: Tier 1 leads (70%) + Tier 2 live DOM (30%)
+    combined_phish = (0.7 * t1_phish) + (0.3 * t2_phish)
+    legit_prob = max(1.0 - combined_phish, 0.0)
     latency_ms = (time.perf_counter() - t0) * 1000
 
     return {
         "url": raw_url,
         "tier": "tier2_full_dom",
-        "phishing_probability": round(phish_prob, 4),
+        "tier1_probability": round(t1_phish, 4),
+        "tier2_probability": round(t2_phish, 4),
+        "phishing_probability": round(combined_phish, 4),
         "legitimate_probability": round(legit_prob, 4),
-        "action": risk_policy(phish_prob),
+        "action": risk_policy(combined_phish),
         "latency_ms": round(latency_ms, 2),
         "features": combined_feats,
     }

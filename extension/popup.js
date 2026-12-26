@@ -1,5 +1,4 @@
 const API_BASE = "http://127.0.0.1:8000";
-
 function render(data) {
   const pct = (data.phishing_probability * 100).toFixed(1);
   const legit = (data.legitimate_probability * 100).toFixed(1);
@@ -22,8 +21,16 @@ function render(data) {
   document.getElementById("legitScore").textContent = `${legit}%`;
   document.getElementById("latencyVal").textContent = `${data.latency_ms} ms`;
   document.getElementById("tabUrl").textContent = data.url;
-  document.getElementById("tierPill").textContent =
-    data.tier === "tier2_full_dom" ? "Tier 2 · DOM" : "Tier 1 · URL";
+
+  const tierPill = document.getElementById("tierPill");
+  if (data.tier1_probability !== undefined && data.tier2_probability !== undefined) {
+    const t1 = (data.tier1_probability * 100).toFixed(1);
+    const t2 = (data.tier2_probability * 100).toFixed(1);
+    tierPill.textContent = `T1: ${t1}% | T2: ${t2}%`;
+  } else {
+    tierPill.textContent =
+      data.tier === "tier2_full_dom" ? "Tier 2 · DOM" : "Tier 1 · URL";
+  }
 }
 
 async function loadActiveTab() {
