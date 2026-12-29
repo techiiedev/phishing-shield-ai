@@ -431,7 +431,3 @@ This project uses the **PhiUSIIL Phishing URL (Website) Dataset** hosted by the 
 ---
 
 *If you found this project helpful, feel free to star the repository or connect on LinkedIn!*
-
-```
-
-```
