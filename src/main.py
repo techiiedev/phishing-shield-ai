@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from src.extractor import extract_tier1_features, extract_tier2_features
+from src.guardrails import detect_lookalike, is_shortener, unroll_url
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 MODEL_DIR = BASE_DIR / "models"
@@ -34,7 +35,7 @@ def _class_indices(model) -> tuple[int, int]:
 T1_PHISH_IDX, T1_LEGIT_IDX = _class_indices(tier1_model)
 T2_PHISH_IDX, T2_LEGIT_IDX = _class_indices(tier2_model)
 
-app = FastAPI(title="Phishing Shield AI API", version="2.2.0")
+app = FastAPI(title="Phishing Shield AI API", version="2.3.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -120,8 +121,10 @@ def serve_dashboard():
 def health():
     return {
         "status": "ok",
+        "version": "2.3.0",
         "tier1_model": "tier1_url_calibrated.joblib",
         "tier2_model": "tier2_dom_calibrated.joblib",
+        "guardrails": ["redirect_unroller", "lookalike_detector"],
     }
 
 
@@ -135,18 +138,41 @@ def predict_url(payload: URLRequest):
         )
 
     t0 = time.perf_counter()
-    features_df = extract_tier1_features(raw_url)
+
+    # 1. Guardrail: Unroll URL shorteners safely before feature extraction
+    final_url = raw_url
+    redirects = 0
+    was_shortened = is_shortener(raw_url)
+    if was_shortened:
+        final_url, redirects = unroll_url(raw_url)
+
+    # 2. Tier 1: URL-only model on final destination
+    features_df = extract_tier1_features(final_url)
     probs = tier1_model.predict_proba(features_df)[0]
     phish_prob = float(probs[T1_PHISH_IDX])
-    legit_prob = float(probs[T1_LEGIT_IDX])
+
+    # 3. Guardrail: Lookalike / Punycode / Typosquatting check
+    lookalike = detect_lookalike(final_url)
+    if lookalike:
+        phish_prob = max(phish_prob, 0.85)
+    elif redirects >= 3:
+        phish_prob = max(phish_prob, 0.55)
+
+    legit_prob = max(1.0 - phish_prob, 0.0)
     latency_ms = (time.perf_counter() - t0) * 1000
 
     return {
         "url": raw_url,
+        "final_url": final_url,
+        "redirects": redirects,
         "tier": "tier1_url_only",
         "phishing_probability": round(phish_prob, 4),
         "legitimate_probability": round(legit_prob, 4),
         "action": risk_policy(phish_prob),
+        "guardrails": {
+            "was_shortened": was_shortened,
+            "lookalike": lookalike,
+        },
         "latency_ms": round(latency_ms, 2),
         "features": _format_features(features_df),
     }
@@ -207,6 +233,12 @@ def predict_dom(payload: DOMRequest):
 
     # 4. Weighted fusion: Tier 1 leads (70%) + Tier 2 live DOM (30%)
     combined_phish = (0.7 * t1_phish) + (0.3 * t2_phish)
+
+    # 5. Guardrail: Lookalike / Punycode / Typosquatting check
+    lookalike = detect_lookalike(origin_url)
+    if lookalike:
+        combined_phish = max(combined_phish, 0.85)
+
     legit_prob = max(1.0 - combined_phish, 0.0)
     latency_ms = (time.perf_counter() - t0) * 1000
 
@@ -218,6 +250,9 @@ def predict_dom(payload: DOMRequest):
         "phishing_probability": round(combined_phish, 4),
         "legitimate_probability": round(legit_prob, 4),
         "action": risk_policy(combined_phish),
+        "guardrails": {
+            "lookalike": lookalike,
+        },
         "latency_ms": round(latency_ms, 2),
         "features": combined_feats,
     }

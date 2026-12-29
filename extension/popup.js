@@ -1,17 +1,29 @@
 const API_BASE = "http://127.0.0.1:8000";
+
 function render(data) {
   const pct = (data.phishing_probability * 100).toFixed(1);
   const legit = (data.legitimate_probability * 100).toFixed(1);
+  const lookalike = data.guardrails?.lookalike;
+  const wasShortened = Boolean(data.guardrails?.was_shortened);
+  const redirects = Number(data.redirects || 0);
 
   const badge = document.getElementById("actionBadge");
   const fill = document.getElementById("barFill");
   badge.className = `badge ${data.action.toLowerCase()}`;
-  badge.textContent =
-    data.action === "BLOCK"
-      ? "BLOCK — HIGH RISK"
-      : data.action === "WARN"
-      ? "WARN — SUSPICIOUS"
-      : "ALLOW — SAFE";
+
+  if (lookalike) {
+    badge.textContent = `LOOKALIKE — ${lookalike.lookalike_of.toUpperCase()}`;
+    badge.title = `Similarity: ${lookalike.similarity}${lookalike.is_punycode ? " (punycode)" : ""}`;
+  } else if (data.action === "BLOCK") {
+    badge.textContent = "BLOCK — HIGH RISK";
+    badge.title = "";
+  } else if (data.action === "WARN") {
+    badge.textContent = redirects >= 3 ? `WARN — ${redirects} REDIRECTS` : "WARN — SUSPICIOUS";
+    badge.title = "";
+  } else {
+    badge.textContent = "ALLOW — SAFE";
+    badge.title = "";
+  }
 
   fill.style.width = `${Math.max(Number(pct), 2)}%`;
   fill.style.background =
@@ -20,7 +32,7 @@ function render(data) {
   document.getElementById("probValue").textContent = `${pct}%`;
   document.getElementById("legitScore").textContent = `${legit}%`;
   document.getElementById("latencyVal").textContent = `${data.latency_ms} ms`;
-  document.getElementById("tabUrl").textContent = data.url;
+  document.getElementById("tabUrl").textContent = data.final_url || data.url;
 
   const tierPill = document.getElementById("tierPill");
   if (data.tier1_probability !== undefined && data.tier2_probability !== undefined) {
@@ -31,6 +43,10 @@ function render(data) {
     tierPill.textContent =
       data.tier === "tier2_full_dom" ? "Tier 2 · DOM" : "Tier 1 · URL";
   }
+
+  tierPill.title = wasShortened
+    ? `Unrolled shortened URL (${redirects} redirect${redirects === 1 ? "" : "s"})`
+    : "";
 }
 
 async function loadActiveTab() {
